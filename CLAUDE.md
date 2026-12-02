@@ -13,8 +13,9 @@ needs it for its tamer helper (PetStable#53).
 Players never install it: each addon embeds a copy under `Libs\LibCompass-1.0\` through
 `.pkgmeta` externals, and LibStub runs the newest copy loaded.
 
-**Status (2026-12-02): r1 tagged (NodeRadar's pilot pins it). r2 (MINOR 2: a `label` in the lens
-and a per-target `arrive`, #2, for GlassPearls#172) in review, not tagged.** The repo is
+**Status (2026-12-02): r1 and r2 tagged.** NodeRadar's pilot pins r1. r2 (MINOR 2: a `label` in
+the lens and a per-target `arrive`, #2) is for GlassPearls (#172), and was tagged on the owner's
+word before its in-game check, which GlassPearls' adoption makes. The repo is
 `Spotnick2/LibCompass`, **public** (the packager clones externals anonymously). MIT. Consumers:
 NodeRadar (the pilot, #143), then GlassPearls and PetStable in their own releases. The README is
 the contract; the issue (NodeRadar #143) is the design.

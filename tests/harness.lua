@@ -53,7 +53,7 @@ end
 
 -- Every release, frozen whole when its tag is pushed as tests/fixtures/LibCompass-rN/ (its XML
 -- and every file that XML loads, `git show rN:<file>`): append N here.
-RELEASES = { 1 }
+RELEASES = { 1, 2 }
 
 -- A released copy, as a host that shipped it loads it: its own XML's files, from its fixture.
 function releasedCopy(r)
