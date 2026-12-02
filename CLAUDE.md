@@ -78,8 +78,10 @@ As LibGlass: raise `MINOR` for every behaviour change in the same PR, tag the me
 and repeat this repo's non-dot ignores under `Libs/LibCompass-1.0/`. Before tagging: the pilot's
 tests against this checkout and its in-game check against that exact commit (`commit:` pin in
 the pilot's PR; **never tag a consumer with a `commit:` pin**, guide §3). After tagging: freeze
-the release, whole, as `tests/fixtures/LibCompass-rN/` and load it under the current copy in
-`tests/test_upgrade.lua` (both orders), and publish a GitHub Release with hand-written notes
+the release, whole, as `tests/fixtures/LibCompass-rN/` (its XML and every file it loads, `git show
+rN:<file>`), append N to `RELEASES` in `tests/harness.lua` (`tests/test_upgrade.lua` loads each with
+the current copy in both orders, and fails any change to the files while MINOR still names the newest
+release), and publish a GitHub Release with hand-written notes
 (`gh release create rN --verify-tag ...`). The releases are the changelog: no CHANGELOG file.
 
 ## Testing
@@ -99,7 +101,8 @@ kit, worked around in `tests\wow_stubs.lua` with a `-- WowTestKit #N:` comment m
   `synthetic()` makes the newer copy for the upgrade test.
 - `test_states` (the states, the three acceptance cases, the tooltip, the store, the grip, the
   style, New's checks), `test_upgrade` (a synthetic newer copy over a ring mid-drag and a hidden
-  one; equal and older copies; a copy that throws), `test_isolation` (three rings at once),
+  one; equal and older copies; a copy that throws; every frozen release in both orders, the newest
+  byte for byte), `test_isolation` (three rings at once),
   `test_media` (the manifest: six TGAs, their format, the deploy list, the generator), `test_methods`
   (`Kit.checkMethods`), `test_parity`.
 - **Behaviour parity:** `tests/test_parity.lua` runs NodeRadar's original, frozen unchanged as

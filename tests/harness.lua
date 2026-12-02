@@ -51,6 +51,21 @@ function copyOf(edit)
     return copy
 end
 
+-- Every release, frozen whole when its tag is pushed as tests/fixtures/LibCompass-rN/ (its XML
+-- and every file that XML loads, `git show rN:<file>`): append N here.
+RELEASES = { 1 }
+
+-- A released copy, as a host that shipped it loads it: its own XML's files, from its fixture.
+function releasedCopy(r)
+    local dir = "tests/fixtures/LibCompass-r" .. r .. "/"
+    local copy = {}
+    for _, file in ipairs(xmlScripts(dir .. "LibCompass-1.0.xml")) do
+        copy[#copy + 1] = { name = "r" .. r .. "/" .. file, file = file, src = readSource(dir .. file) }
+    end
+    assert(#copy > 0, "release r" .. r .. "'s XML loads no script")
+    return copy
+end
+
 -- Load a copy the way the client loads an embedded library: every file the
 -- XML lists, in order, each called with (host addon name, namespace).
 function loadCopy(copy, host)

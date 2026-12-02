@@ -11,8 +11,9 @@
 -- script, the shared input frame's OnEvent, the test seams) must run the
 -- newer code exactly once per call. An equal or older copy loading second is
 -- a no-op; a copy that throws mid-load makes New fail loudly.
--- From r2 on, each released copy is frozen in tests/fixtures/ and loaded
--- under the current one too.
+-- Each released copy is frozen whole in tests/fixtures/LibCompass-rN/ (RELEASES
+-- in the harness) and loaded with the current one in both orders; the release
+-- with this MINOR must be these files byte for byte (the last section).
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
@@ -237,6 +238,69 @@ do
     local okN, err = pcall(function() local x = lib:New(); return x end)
     check(not okN and tostring(err):find("did not finish loading", 1, true), "New fails loudly: " .. tostring(err))
     check(A.Target() == nil, "(an older instance's closures still dispatch)")
+end
+
+------------------------------------------------------------------------------
+-- Every release (tests/fixtures/LibCompass-rN/, RELEASES in the harness). The
+-- one with this MINOR must be this checkout's files, byte for byte (two builds
+-- sharing a MINOR would let either win): raise MINOR for any change. Each loads
+-- with this copy in both orders: an older one is upgraded in place by it, an
+-- equal one is a no-op, and neither changes anything loading after it. Read
+-- from the files themselves, not copyOf(): mutate.lua's mutants go through
+-- copyOf, and this check would catch every one of them for the wrong reason.
+------------------------------------------------------------------------------
+do
+    rawset(_G, "LIBCOMPASS_MARK", nil)
+    eq(RELEASES[#RELEASES], N, "the newest release is this MINOR (freeze rN when its tag is pushed)")
+    local MINOR_OF = 'local MAJOR, MINOR = "LibCompass%-1%.0", (%d+)'
+    for _, r in ipairs(RELEASES) do
+        local rel = releasedCopy(r)
+        local files = {}
+        for _, f in ipairs(rel) do
+            files[#files + 1] = f.file
+            if f.file == "LibCompass.lua" then
+                eq(tonumber(f.src:match(MINOR_OF)), r, "r" .. r .. "'s LibCompass.lua declares MINOR " .. r)
+            end
+        end
+        if r == N then
+            eq(table.concat(files, ","), table.concat(xmlScripts(), ","), "r" .. r .. " loads this checkout's files")
+            check(lfSource("tests/fixtures/LibCompass-r" .. r .. "/LibCompass-1.0.xml") == lfSource("LibCompass-1.0.xml"),
+                "LibCompass-1.0.xml is r" .. r .. "'s as released")
+            for _, f in ipairs(rel) do
+                check(f.src == lfSource(f.file), f.file .. " is r" .. r .. "'s as released: raise MINOR for any change")
+            end
+        end
+
+        -- The release first, then this copy.
+        WoW.reset()
+        WoW.resetLibStub()
+        local lib = loadCopy(rel, "OldHost")
+        eq(activeMinor(), r, "r" .. r .. " loaded first is active")
+        local A = lib:New()
+        local sizes = lib.SIZES
+        check(loadCopy(copyOf(), "NodeRadar") == lib, "r" .. r .. ", then this copy: the same library table")
+        eq(activeMinor(), N, "...MINOR " .. N .. " active")
+        eq(lib.ready, N, "...its marker this MINOR")
+        check(lib.SIZES == sizes, "...lib.SIZES the same table")
+        local winner = r < N and "NodeRadar" or "OldHost"
+        check(lib.MEDIA:find("\\" .. winner .. "\\", 1, true) ~= nil, "...the art from the winning copy's host (" .. tostring(lib.MEDIA) .. ")")
+        A.Show(targetAt(30, 0))
+        check(A.IsShown(), "...a ring the release made still points")
+        check(lib:New() ~= nil, "...New works")
+
+        -- This copy first, then the release: nothing changes.
+        WoW.reset()
+        WoW.resetLibStub()
+        lib = loadCopy(copyOf(), "NodeRadar")
+        local B = lib:New()
+        local media = lib.MEDIA
+        check(loadCopy(rel, "OldHost") == lib, "this copy, then r" .. r .. ": the same library table")
+        eq(activeMinor(), N, "...MINOR " .. N .. " still active")
+        eq(lib.ready, N, "...its marker untouched")
+        eq(lib.MEDIA, media, "...the art still from this copy's host")
+        B.Show(targetAt(30, 0))
+        check(B.IsShown(), "...this copy's ring still points")
+    end
 end
 
 done("test_upgrade")
