@@ -11,8 +11,9 @@
 -- script, the shared input frame's OnEvent, the test seams) must run the
 -- newer code exactly once per call. An equal or older copy loading second is
 -- a no-op; a copy that throws mid-load makes New fail loudly.
--- From r2 on, each released copy is frozen in tests/fixtures/ and loaded
--- under the current one too.
+-- Each released copy is frozen whole in tests/fixtures/LibCompass-rN/ (RELEASES
+-- in the harness) and loaded with the current one in both orders; the release
+-- with this MINOR must be these files byte for byte (the last section).
 dofile("tests/wow_stubs.lua")
 dofile("tests/harness.lua")
 
@@ -238,5 +239,79 @@ do
     check(not okN and tostring(err):find("did not finish loading", 1, true), "New fails loudly: " .. tostring(err))
     check(A.Target() == nil, "(an older instance's closures still dispatch)")
 end
+
+------------------------------------------------------------------------------
+-- Every release (tests/fixtures/LibCompass-rN/, RELEASES in the harness), with
+-- a copy declaring MINOR `n`. The newest frozen release is `n` (the checkout as
+-- released) or below it (MINOR raised in a PR, its release frozen once tagged
+-- after the merge: Codex, LibCompass#1). A release with MINOR `n` must be these
+-- files byte for byte (two builds sharing a MINOR would let either win): raise
+-- MINOR for any change. Each release loads with the copy in both orders: an
+-- older one is upgraded in place by it, an equal one is a no-op, and neither
+-- changes anything loading after it. The files are read themselves, not through
+-- copyOf(): mutate.lua's mutants go through copyOf, and this check would catch
+-- every one of them for the wrong reason.
+------------------------------------------------------------------------------
+local MINOR_OF = 'local MAJOR, MINOR = "LibCompass%-1%.0", (%d+)'
+local function releases(label, copy, n)
+    rawset(_G, "LIBCOMPASS_MARK", nil)
+    check(#RELEASES > 0, label .. ": a release is frozen")
+    local newest = RELEASES[#RELEASES]
+    check(newest <= n, ("%s: the newest frozen release (r%s) is MINOR %d or older"):format(label, tostring(newest), n))
+    for _, r in ipairs(RELEASES) do
+        local rel = releasedCopy(r)
+        local files = {}
+        for _, f in ipairs(rel) do
+            files[#files + 1] = f.file
+            if f.file == "LibCompass.lua" then
+                eq(tonumber(f.src:match(MINOR_OF)), r, "r" .. r .. "'s LibCompass.lua declares MINOR " .. r)
+            end
+        end
+        if r == n then
+            eq(table.concat(files, ","), table.concat(xmlScripts(), ","), "r" .. r .. " loads this checkout's files")
+            check(lfSource("tests/fixtures/LibCompass-r" .. r .. "/LibCompass-1.0.xml") == lfSource("LibCompass-1.0.xml"),
+                "LibCompass-1.0.xml is r" .. r .. "'s as released")
+            for _, f in ipairs(rel) do
+                check(f.src == lfSource(f.file), f.file .. " is r" .. r .. "'s as released: raise MINOR for any change")
+            end
+        end
+
+        -- The release first, then the copy.
+        WoW.reset()
+        WoW.resetLibStub()
+        local lib = loadCopy(rel, "OldHost")
+        eq(activeMinor(), r, label .. ": r" .. r .. " loaded first is active")
+        local A = lib:New()
+        local sizes = lib.SIZES
+        check(loadCopy(copy, "NodeRadar") == lib, label .. ": r" .. r .. ", then the copy: the same library table")
+        eq(activeMinor(), n, "...MINOR " .. n .. " active")
+        eq(lib.ready, n, "...its marker MINOR " .. n)
+        check(lib.SIZES == sizes, "...lib.SIZES the same table")
+        local winner = r < n and "NodeRadar" or "OldHost"
+        check(lib.MEDIA:find("\\" .. winner .. "\\", 1, true) ~= nil, "...the art from the winning copy's host (" .. tostring(lib.MEDIA) .. ")")
+        A.Show(targetAt(30, 0))
+        check(A.IsShown(), "...a ring the release made still points")
+        check(lib:New() ~= nil, "...New works")
+
+        -- The copy first, then the release: nothing changes.
+        WoW.reset()
+        WoW.resetLibStub()
+        lib = loadCopy(copy, "NodeRadar")
+        local B = lib:New()
+        local media = lib.MEDIA
+        check(loadCopy(rel, "OldHost") == lib, label .. ": the copy, then r" .. r .. ": the same library table")
+        eq(activeMinor(), n, "...MINOR " .. n .. " still active")
+        eq(lib.ready, n, "...its marker untouched")
+        eq(lib.MEDIA, media, "...the art still from the copy's host")
+        B.Show(targetAt(30, 0))
+        check(B.IsShown(), "...the copy's ring still points")
+    end
+end
+
+-- This checkout.
+releases("this checkout", copyOf(), N)
+-- The next behaviour change's PR: MINOR raised, its release not frozen until it's
+-- tagged after the merge. It must pass, every release upgrading under it.
+releases("MINOR raised, not released yet", synthetic(N + 1), N + 1)
 
 done("test_upgrade")
