@@ -556,4 +556,85 @@ do
     eq(lib2.MEDIA, "Interface\\AddOns\\GlassPearls\\Libs\\LibCompass-1.0\\Media\\", "another host: its folder")
 end
 
+--------------------------------------------------------------------------------
+-- r2 (LibCompass#2): a label in the lens in place of the icon
+--------------------------------------------------------------------------------
+
+do
+    lib = freshLibrary("GlassPearls")
+    origin()
+    local c = new()
+    local plain = targetAt(40, 0, { icon = 111 })
+    c.Show(plain)
+    eq(c._test.label, nil, "an icon-only target: no label made")
+    local t = targetAt(40, 0, { icon = 111, label = "3" })
+    c.Show(t)
+    local label = c._test.label
+    check(label ~= nil and label._shown and label._text == "3", "a label: drawn in the lens (" .. tostring(label and label._text) .. ")")
+    eq(c._test.icon._shown, false, "...the icon hidden: the label wins over an icon")
+    local p = label._points[1]
+    check(p and p[1] == "CENTER" and p[2] == c._test.disc and p[5] == 1, "...centred on the disc, 1 up")
+    t.label = "4"
+    ticks(0.02)
+    eq(label._text, "3", "the label changed: not set by a frame")
+    c.Show(t)
+    eq(label._text, "4", "...the next Show sets it")
+    t.label = nil
+    c.Show(t)
+    check(not label._shown and c._test.icon._shown and c._test.icon._file == 111, "no label any more: the icon back")
+    t.label = "5"
+    c.SetStyle({ plain = true })
+    check(label._shown and label._text == "5", "SetStyle dresses a changed label too")
+    c.Show(plain)
+    check(not label._shown and c._test.icon._shown, "another target without a label: the icon")
+    c.Show(targetAt(40, 0, { icon = 111, label = "" }))
+    check(not label._shown and c._test.icon._shown, "an empty label: the icon")
+    c.Show(targetAt(40, 0, { icon = 111, label = 7 }))
+    check(not label._shown and c._test.icon._shown, "a non-string label: the icon")
+    c.Show(targetAt(40, 0, { icon = 111, label = WoW.MarkSecret("6", "label") }))
+    check(not label._shown and c._test.icon._shown, "a secret label: the icon, never read")
+    c.Show(targetAt(40, 0, { label = "8" }))
+    check(label._shown and label._text == "8", "a label alone, no icon: drawn")
+    -- One label per ring: made once, reused.
+    c.Show(targetAt(40, 0, { label = "9" }))
+    check(c._test.label == label and label._text == "9", "...the same label reused")
+end
+
+--------------------------------------------------------------------------------
+-- r2: arrival per target, over the instance's
+--------------------------------------------------------------------------------
+
+do
+    origin()
+    local arrived = {}
+    local function onArrive(t) arrived[#arrived + 1] = t end
+    -- The instance arrives at 10; a route never does.
+    local c = new({ near = false, arrive = 10, onArrive = onArrive })
+    local route = targetAt(5, 0, { arrive = false })
+    c.Show(route)
+    check(shown(c) and #arrived == 0 and c.Target() == route, "arrive = false: drawn at 5 yards, never arrives")
+    -- No instance arrive; a book's own 10.
+    local d = new({ near = false, onArrive = onArrive })
+    local book = targetAt(9, 0, { arrive = 10 })
+    d.Show(book)
+    check(#arrived == 1 and arrived[1] == book and d.Target() == nil, "the target's arrive 10, none on the instance: arrives at 9")
+    -- The target's smaller arrive wins over the instance's.
+    local e = new({ near = false, arrive = 10, onArrive = onArrive })
+    local close = targetAt(5, 0, { arrive = 3 })
+    e.Show(close)
+    check(shown(e) and #arrived == 1, "the target's 3 over the instance's 10: shown at 5")
+    walk(3, 0)
+    e.Show(close)
+    check(#arrived == 2 and arrived[2] == close, "...arrives at 2")
+    -- Not yards: the instance's.
+    origin()
+    for _, case in ipairs({ { -1, "a negative arrive" }, { "10", "a string arrive" },
+                            { WoW.MarkSecret(1, "arrive"), "a secret arrive" } }) do
+        local f = new({ near = false, arrive = 10, onArrive = onArrive })
+        local n = #arrived
+        f.Show(targetAt(9, 0, { arrive = case[1] }))
+        eq(#arrived, n + 1, case[2] .. ": the instance's 10, arrives at 9")
+    end
+end
+
 done("test_states")

@@ -292,6 +292,13 @@ local function releases(label, copy, n)
         A.Show(targetAt(30, 0))
         check(A.IsShown(), "...a ring the release made still points")
         check(lib:New() ~= nil, "...New works")
+        if r < 2 and n >= 2 then
+            -- r2's label on a ring r1 built: no label widget then, made on first use, never while loading.
+            A.Show(targetAt(30, 0, { label = "3" }))
+            local label = A._test.label
+            check(label ~= nil and label._shown and label._text == "3" and not A._test.icon._shown,
+                "...a ring r" .. r .. " built shows r2's label, made on first use")
+        end
 
         -- The copy first, then the release: nothing changes.
         WoW.reset()
