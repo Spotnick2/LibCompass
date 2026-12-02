@@ -76,6 +76,11 @@ style errors at `New`. The instance keeps its own copy in `compass.opts`.
 Your own table, read live every frame:
 
 - `icon`: a file ID or a texture path.
+- `label` (optional, **r2**): short text drawn in the lens in place of the icon (GlassPearls'
+  route step, "3"), `GameFontNormalLarge`, centred. When `label` and `icon` are both set, the label
+  wins. A non-string, an empty string or a secret: no label (the icon shows). On a copy older than
+  r2 the label is ignored and the icon shows; require r2 (`select(2, LibStub:GetLibrary(...)) >= 2`)
+  if a target has only a label.
 - Its position, in `UnitPosition`'s axes: `north, west`, or
   `position = function(target, here) return north, west end`. The function may return nil (no
   spot in the player's domain), which hides the ring for now. A non-number or a secret hides it
@@ -84,6 +89,9 @@ Your own table, read live every frame:
   hides. Leave it out for a target whose domain `position` chooses.
 - `keepNear = true` (optional): not hidden inside `near`. NodeRadar sets it on a node above or
   below the player.
+- `arrive` (optional, **r2**): yards for this target, or `false` for never, in place of the
+  instance's `arrive` (GlassPearls: a book arrives at 10, a route never). `onArrive` stays the
+  instance's. A secret, a non-number or a negative number: the instance's.
 
 `here` is `{ north, west, instance, facing }`, read by the library this frame. It is valid only
 during the call: the table is reused.
@@ -91,8 +99,8 @@ during the call: the table is reused.
 ### States
 
 - **`Show(target)`** sets or keeps the target and dresses the ring: the style, the size, the
-  place (from your store, so a change to it takes effect at the next `Show`), and the icon when
-  the target table **or its `icon`** changed. An owned tooltip is refreshed only when the target
+  place (from your store, so a change to it takes effect at the next `Show`), and the icon or the
+  label when the target table **or its `icon` or `label`** changed. An owned tooltip is refreshed only when the target
   **table** changed. Then it shows the frame and **runs one evaluation before returning**, so an
   ineligible target or a stale angle never draws for a frame. `onArrive` may fire from inside
   `Show`. Calling it again with the same table is cheap: it is the wake-up call.
@@ -101,7 +109,7 @@ during the call: the table is reused.
   2. the target's `instance`;
   3. `policy(target, here)` (false, or an error: hidden);
   4. the target's spot (`position` or `north, west`);
-  5. **arrival**: at or inside `arrive`, the target is cleared, the ring hidden, then
+  5. **arrival**: at or inside the target's `arrive`, else the instance's, the target is cleared, the ring hidden, then
      `onArrive(target)` is called, once. Cleared first, so a `Show` from inside `onArrive` (the
      next target) is kept, and `Target()` is nil during the call;
   6. **the near band**: inside `near` and not `keepNear`, hidden;
@@ -110,8 +118,8 @@ during the call: the table is reused.
   hidden and its OnUpdate stops. Only your next `Show` wakes it.
 - **`Hide()`** clears the target and hides. **`IsShown()`** is the frame's shown flag.
 
-**Near versus arrival:** arrival is checked first. An instance that uses `arrive` sets
-`near = false` (or a `near` smaller than `arrive`), or it hides in the near band before it
+**Near versus arrival:** arrival is checked first. An instance whose targets arrive sets
+`near = false` (or a `near` smaller than any `arrive`), or a ring hides in the near band before it
 arrives.
 
 ### Style, size, lock, position
@@ -160,7 +168,7 @@ The footprints stay apart at every size.
 ### The test handle (not part of the contract)
 
 `compass._test` holds the widgets (`root, body, disc, arrow, arc, rim, lens, icon, shadow, pill,
-text, hit, grip`) and three seams (`dragging()`, `frame()`, `place()`), for tests and developer
+text, hit, grip`, and `label` once a labelled target has shown) and three seams (`dragging()`, `frame()`, `place()`), for tests and developer
 probes only. It may change in any release; never use it in shipped code.
 
 ## Upgrades

@@ -80,8 +80,8 @@ local M = {
     { "an unknown option accepted", { { "        if not want then fail(", "        if false then fail(" } } },
     -- The states
     { "near before arrive", {
-        { "    local arrive = inst.opts.arrive\n    if arrive and d <= arrive then return I.Arrive(inst, t) end\n    local near = inst.opts.near\n    if near and not t.keepNear and d <= near then return I.Conceal(inst) end\n",
-          "    local near = inst.opts.near\n    if near and not t.keepNear and d <= near then return I.Conceal(inst) end\n    local arrive = inst.opts.arrive\n    if arrive and d <= arrive then return I.Arrive(inst, t) end\n" } } },
+        { "    if arrive and d <= arrive then return I.Arrive(inst, t) end\n    local near = inst.opts.near\n    if near and not t.keepNear and d <= near then return I.Conceal(inst) end\n",
+          "    local near = inst.opts.near\n    if near and not t.keepNear and d <= near then return I.Conceal(inst) end\n    if arrive and d <= arrive then return I.Arrive(inst, t) end\n" } } },
     { "the policy ignored", { { "        if not (ok and go) then return I.Conceal(inst) end\n", "" } } },
     { "Show not synchronous", { { "    inst.w.root:Show()\n    I.Frame(inst)\nend", "    inst.w.root:Show()\nend" } } },
     { "arrival keeps the target", { { "function I.Arrive(inst, t)\n    inst.target = nil\n", "function I.Arrive(inst, t)\n" } } },
@@ -95,7 +95,19 @@ local M = {
     { "a position function's spot not checked", { { "        n, w = num(n), num(w)\n        if n and w then return n, w end\n        return nil\n    end",
                                                     "        if n and w then return n, w end\n        return nil\n    end" } } },
     -- The icon and the tooltip
-    { "the icon set on identity only", { { "if t ~= inst.iconFor or t.icon ~= inst.iconValue then", "if t ~= inst.iconFor then" } } },
+    { "the icon set on identity only", { { "if t ~= inst.iconFor or t.icon ~= inst.iconValue or label ~= inst.labelValue then",
+                                           "if t ~= inst.iconFor or label ~= inst.labelValue then" } } },
+    -- r2 (LibCompass#2): the label, arrival per target
+    { "a changed label not seen", { { " or label ~= inst.labelValue then", " then" } } },
+    { "the icon wins over a label", { { "    local label = labelOf(t)\n", "    local label = not t.icon and labelOf(t) or nil\n" } } },
+    { "a secret label read", { { "if secret(v) or type(v) ~= \"string\"", "if type(v) ~= \"string\"" } } },
+    { "the icon not back after a label", { { "                w.icon:Show()\n", "" } } },
+    { "the label left shown", { { "                w.label:Hide()\n", "" } } },
+    { "the label made in Build", { { "    -- TEST-ONLY, not part of the contract", "    I.Label(inst)\n    -- TEST-ONLY, not part of the contract" } } },
+    { "a label made but not handed to _test", { { "        if inst._test then inst._test.label = label end\n", "" } } },
+    { "the target's arrive ignored", { { "    local arrive = t.arrive\n", "    local arrive = nil\n" } } },
+    { "arrive = false ignored", { { "(arrive ~= false and not", "(not" } } },
+    { "a negative arrive kept", { { "num(arrive) and arrive >= 0", "num(arrive)" } } },
     { "SetStyle leaves the icon", { { "    I.ApplyStyle(inst)\n    I.DressIcon(inst)\nend", "    I.ApplyStyle(inst)\nend" } } },
     { "the tooltip re-set at every Show", { { "    if inst.target ~= inst.dressedFor then\n", "    if true then\n" } } },
     { "the owned tooltip not refreshed for a new target", { { "        if I.OwnsTooltip(inst) then I.SetTooltip(inst) end\n", "" } } },

@@ -8,7 +8,9 @@
 -- (tinted, or none in the plain style), an arrow outside the rim toward the
 -- target with a highlight arc on the rim beneath, the distance in a capsule
 -- below, an optional tooltip on hover (mouse motion only: clicks reach the
--- world), and Alt-drag to move it, clamped to the screen.
+-- world), and Alt-drag to move it, clamped to the screen. From r2 (LibCompass
+-- #2, for GlassPearls' routes): a short text label in the lens in place of the
+-- icon, and arrival per target.
 --
 -- Measured by NodeRadar on 70450 (its docs/FOREVER-PROBE.md, "The compass,
 -- first round"): GetPlayerFacing is counter-clockwise from north, 0 to 2pi;
@@ -27,7 +29,7 @@
 --   builder doesn't retrofit rings already built;
 -- - lib.ready = MINOR is the last line: New refuses a half-loaded copy.
 
-local MAJOR, MINOR = "LibCompass-1.0", 1
+local MAJOR, MINOR = "LibCompass-1.0", 2
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end   -- an equal or newer copy is already loaded
 
@@ -549,13 +551,51 @@ function I.ApplyStyle(inst)
     if tint then w.rim:SetVertexColor(tint[1], tint[2], tint[3]) end
 end
 
--- The target's icon, set when the target table or its icon value changed.
+-- The target's label (r2): a non-empty plain string, else nil (a secret, a
+-- non-string, "": no label).
+local function labelOf(t)
+    local v = t.label
+    if secret(v) or type(v) ~= "string" or v == "" then return nil end
+    return v
+end
+
+-- The lens's label (r2), made on first use: never in Build (a ring an older
+-- copy built has none, and a newer copy never touches a frame while loading).
+function I.Label(inst)
+    local w = inst.w
+    if not w.label then
+        local label = w.disc:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        label:SetPoint("CENTER", w.disc, "CENTER", 0, 1)
+        w.label = label
+        if inst._test then inst._test.label = label end
+    end
+    return w.label
+end
+
+-- The lens: the target's label in place of its icon when it has one (the
+-- label wins over an icon), else its icon. Set when the target table, its
+-- icon or its label changed.
 function I.DressIcon(inst)
     local t, w = inst.target, inst.w
     if not (t and w) then return end
-    if t ~= inst.iconFor or t.icon ~= inst.iconValue then
-        inst.iconFor, inst.iconValue = t, t.icon
-        w.icon:SetTexture(t.icon)
+    local label = labelOf(t)
+    if t ~= inst.iconFor or t.icon ~= inst.iconValue or label ~= inst.labelValue then
+        inst.iconFor, inst.iconValue, inst.labelValue = t, t.icon, label
+        if label then
+            w.icon:Hide()
+            local fs = I.Label(inst)
+            fs:SetText(label)
+            fs:Show()
+            inst.labelShown = true
+        else
+            -- Back from a label only: an icon-only ring makes the calls it always made.
+            if inst.labelShown then
+                inst.labelShown = false
+                w.label:Hide()
+                w.icon:Show()
+            end
+            w.icon:SetTexture(t.icon)
+        end
     end
 end
 
@@ -658,7 +698,10 @@ function I.Frame(inst)
     if not tn then return I.Conceal(inst) end
     local north, east = tn - here.north, -(tw - here.west)
     local d = math.sqrt(north * north + east * east)
-    local arrive = inst.opts.arrive
+    -- Arrival: the target's own (r2: yards, or false for never), else the instance's.
+    -- A secret, a non-number or a negative one: the instance's (tested for a secret before any compare).
+    local arrive = t.arrive
+    if secret(arrive) or (arrive ~= false and not (num(arrive) and arrive >= 0)) then arrive = inst.opts.arrive end
     if arrive and d <= arrive then return I.Arrive(inst, t) end
     local near = inst.opts.near
     if near and not t.keepNear and d <= near then return I.Conceal(inst) end
