@@ -1,0 +1,7 @@
+# WowTestKit for these tests: the commit, and the client build to test against.
+# The same pin as LibShowcase (3e60453, build 70959) when the library was made;
+# LibCompass records no measured build of its own (the compass's facts were
+# measured by NodeRadar on 70450).
+sha=3e60453cfd98db10badf4228d2c08e5756505a87
+build=70959
+api=2
